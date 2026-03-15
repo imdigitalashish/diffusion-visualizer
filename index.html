@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diffusion Visualizer</title>
+  <meta name="description" content="Interactive mobile-friendly explainer for AI image diffusion and denoising." />
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(12, 24, 42, 0.78);
+      --panel-2: rgba(17, 34, 58, 0.88);
+      --text: #ecf4ff;
+      --muted: #98a9c4;
+      --accent: #74c0fc;
+      --accent-2: #b197fc;
+      --good: #8ce99a;
+      --border: rgba(255,255,255,0.11);
+      --shadow: 0 20px 60px rgba(0,0,0,0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(116,192,252,0.17), transparent 30%),
+        radial-gradient(circle at top right, rgba(177,151,252,0.14), transparent 35%),
+        linear-gradient(180deg, #030712 0%, #07111f 35%, #081321 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      width: min(1100px, calc(100% - 24px));
+      margin: 0 auto;
+      padding: 20px 0 40px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-copy {
+      padding: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(116,192,252,0.35);
+      color: #d7ecff;
+      background: rgba(116,192,252,0.08);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(32px, 5vw, 56px);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(15px, 2.4vw, 18px);
+      line-height: 1.55;
+      max-width: 62ch;
+    }
+
+    .hero-stats {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+
+    .visual-box {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    canvas {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 20px;
+      background: #050a14;
+      border: 1px solid rgba(255,255,255,0.08);
+      image-rendering: auto;
+      touch-action: manipulation;
+    }
+
+    .controls, .steps, .info-grid {
+      margin-top: 18px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .controls {
+      grid-template-columns: 1.2fr 0.8fr;
+    }
+
+    .panel {
+      padding: 20px;
+    }
+
+    .panel h2, .panel h3 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .muted { color: var(--muted); }
+
+    .sliders {
+      display: grid;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .slider-row {
+      display: grid;
+      gap: 6px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #07111f;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.09);
+    }
+
+    .mini {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .pill {
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 13px;
+      color: #d9e8ff;
+    }
+
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .step {
+      padding: 18px;
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(116,192,252,0.14);
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .info-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .equation {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(255,255,255,0.05);
+      border-radius: 16px;
+      padding: 12px 14px;
+      overflow: auto;
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #dcecff;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 22px;
+    }
+
+    @media (max-width: 860px) {
+      .hero,
+      .controls,
+      .steps,
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .wrap {
+        width: min(100% - 18px, 760px);
+      }
+
+      .hero-copy,
+      .panel,
+      .visual-box,
+      .step {
+        padding: 18px;
+      }
+
+      .hero-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="card hero-copy">
+        <div class="badge">✨ AI image diffusion, explained visually</div>
+        <h1>From pure noise to a picture.</h1>
+        <p class="lead">
+          This interactive demo shows the core idea behind diffusion models: start with random noise,
+          then repeatedly predict and remove a little of that noise until structure appears.
+          It is a simplified visual explainer — not a full image generator — but it captures the intuition.
+        </p>
+        <div class="hero-stats">
+          <div class="stat">
+            <strong id="stat-step">0%</strong>
+            <span class="muted">Denoising progress</span>
+          </div>
+          <div class="stat">
+            <strong id="stat-noise">85%</strong>
+            <span class="muted">Noise strength</span>
+          </div>
+          <div class="stat">
+            <strong id="stat-guidance">6.0×</strong>
+            <span class="muted">Prompt guidance</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card visual-box">
+        <canvas id="diffusionCanvas" width="420" height="420"></canvas>
+        <div class="mini">Tip: drag the sliders below and hit <strong>Play</strong>. Works nicely on phones too.</div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="card panel">
+        <h2>Interactive controls</h2>
+        <p class="muted">Change how noisy the start is, how many denoising steps happen, and how strongly the “prompt” pulls the image toward structure.</p>
+
+        <div class="sliders">
+          <div class="slider-row">
+            <div class="slider-label"><span>Starting noise</span><strong id="noiseValue">85%</strong></div>
+            <input id="noiseSlider" type="range" min="20" max="100" value="85" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Denoising steps</span><strong id="stepsValue">42</strong></div>
+            <input id="stepsSlider" type="range" min="10" max="80" value="42" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Prompt guidance</span><strong id="guidanceValue">6.0×</strong></div>
+            <input id="guidanceSlider" type="range" min="1" max="12" step="0.5" value="6" />
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button id="playBtn">Play denoising</button>
+          <button id="resetBtn" class="secondary">Reset noise</button>
+          <button id="compareBtn" class="secondary">Show prompt target</button>
+        </div>
+
+        <div class="pill-row">
+          <div class="pill">Prompt concept: glowing butterfly</div>
+          <div class="pill">Model intuition: predict noise, subtract, repeat</div>
+          <div class="pill">Real models work in latent spaces + neural nets</div>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <h3>What you’re looking at</h3>
+        <p class="muted">
+          The canvas begins as random static. Under the hood, this demo blends that noise toward a hidden target image while preserving the “step by step” feel of diffusion.
+        </p>
+        <div class="equation">xₜ₋₁ = xₜ − predicted_noise + guidance(prompt)</div>
+        <p class="muted">
+          In real diffusion models, the network learns how much noise is present at each timestep and removes it gradually.
+        </p>
+      </div>
+    </section>
+
+    <section class="steps">
+      <div class="card step">
+        <div class="step-num">1</div>
+        <h3>Training</h3>
+        <p class="muted">The model sees real images with increasing amounts of noise added. It learns to predict the noise pattern that was injected.</p>
+      </div>
+      <div class="card step">
+        <div class="step-num">2</div>
+        <h3>Generation</h3>
+        <p class="muted">At inference time, generation starts from pure random noise — basically static with no meaning yet.</p>
+      </div>
+      <div class="card step">
+        <div class="step-num">3</div>
+        <h3>Denoising</h3>
+        <p class="muted">A prompt nudges the process toward a concept, and the model removes noise over many steps until an image forms.</p>
+      </div>
+    </section>
+
+    <section class="info-grid">
+      <div class="card panel">
+        <h3>Why prompts matter</h3>
+        <p class="muted">
+          The prompt acts like a steering signal. Higher guidance makes the output cling more strongly to the intended concept, though too much guidance can reduce natural variation.
+        </p>
+      </div>
+      <div class="card panel">
+        <h3>Why this works on phones</h3>
+        <p class="muted">
+          This is a single lightweight static page with canvas rendering and no backend, so it loads fast, scales well, and can be hosted almost anywhere — including Vercel.
+        </p>
+      </div>
+    </section>
+
+    <div class="footer">Made as a simple visual explainer for diffusion models.</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('diffusionCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const noiseSlider = document.getElementById('noiseSlider');
+    const stepsSlider = document.getElementById('stepsSlider');
+    const guidanceSlider = document.getElementById('guidanceSlider');
+
+    const noiseValue = document.getElementById('noiseValue');
+    const stepsValue = document.getElementById('stepsValue');
+    const guidanceValue = document.getElementById('guidanceValue');
+
+    const statStep = document.getElementById('stat-step');
+    const statNoise = document.getElementById('stat-noise');
+    const statGuidance = document.getElementById('stat-guidance');
+
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const compareBtn = document.getElementById('compareBtn');
+
+    const size = canvas.width;
+    const imageData = ctx.createImageData(size, size);
+    const pixels = imageData.data;
+
+    let baseNoiseSeed = Math.random() * 10000;
+    let currentProgress = 0;
+    let isPlaying = false;
+    let showTarget = false;
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      }
+    }
+
+    function clamp(n, min, max) {
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function draw(progress = currentProgress) {
+      const noiseStrength = Number(noiseSlider.value) / 100;
+      const guidance = Number(guidanceSlider.value);
+      const seedRand = mulberry32(Math.floor(baseNoiseSeed));
+      const bgTop = [9, 18, 32];
+      const bgBottom = [14, 31, 54];
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = (y * size + x) * 4;
+          const nx = x / size;
+          const ny = y / size;
+          const dx = nx - 0.5;
+          const dy = ny - 0.52;
+
+          const gradientMix = ny;
+          let tr = bgTop[0] * (1 - gradientMix) + bgBottom[0] * gradientMix;
+          let tg = bgTop[1] * (1 - gradientMix) + bgBottom[1] * gradientMix;
+          let tb = bgTop[2] * (1 - gradientMix) + bgBottom[2] * gradientMix;
+
+          // Butterfly-ish hidden target.
+          const body = Math.exp(-((dx * dx) / 0.0009 + (dy * dy) / 0.02));
+          const leftWing = Math.exp(-(((dx + 0.16) ** 2) / 0.02 + ((dy + 0.01) ** 2) / 0.012));
+          const rightWing = Math.exp(-(((dx - 0.16) ** 2) / 0.02 + ((dy + 0.01) ** 2) / 0.012));
+          const leftTop = Math.exp(-(((dx + 0.1) ** 2) / 0.012 + ((dy - 0.14) ** 2) / 0.01));
+          const rightTop = Math.exp(-(((dx - 0.1) ** 2) / 0.012 + ((dy - 0.14) ** 2) / 0.01));
+          const glow = Math.exp(-((dx * dx + dy * dy) / 0.12));
+          const sparkle = Math.sin(nx * 24 + ny * 11 + baseNoiseSeed) * Math.cos(ny * 23 - nx * 15);
+
+          let target = body * 1.1 + leftWing + rightWing + leftTop * 0.85 + rightTop * 0.85;
+          target += Math.max(0, sparkle) * 0.06 * glow;
+          target = clamp(target, 0, 1);
+
+          const wingTint = clamp(leftWing + rightWing + leftTop + rightTop, 0, 1);
+          const targetR = 45 + 180 * glow + 100 * wingTint;
+          const targetG = 90 + 120 * glow + 40 * body;
+          const targetB = 170 + 85 * glow + 70 * wingTint;
+
+          const noise = (seedRand() - 0.5) * 255 * noiseStrength;
+          const fineNoise = (Math.sin(nx * 80 + baseNoiseSeed) + Math.cos(ny * 70 - baseNoiseSeed)) * 10 * noiseStrength;
+          const diffusionMix = smoothstep(0, 1, progress) * clamp(guidance / 7, 0.25, 1.8);
+          const targetMix = showTarget ? 1 : clamp(diffusionMix * target, 0, 1);
+
+          let r = tr * (1 - targetMix) + targetR * targetMix + noise + fineNoise;
+          let g = tg * (1 - targetMix) + targetG * targetMix + noise * 0.7 + fineNoise;
+          let b = tb * (1 - targetMix) + targetB * targetMix + noise * 1.2 + fineNoise;
+
+          if (!showTarget) {
+            const residual = (1 - progress) * noiseStrength * 140;
+            r += (seedRand() - 0.5) * residual;
+            g += (seedRand() - 0.5) * residual;
+            b += (seedRand() - 0.5) * residual;
+          }
+
+          pixels[i] = clamp(r, 0, 255);
+          pixels[i + 1] = clamp(g, 0, 255);
+          pixels[i + 2] = clamp(b, 0, 255);
+          pixels[i + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+      currentProgress = progress;
+      updateReadouts();
+    }
+
+    function updateReadouts() {
+      noiseValue.textContent = `${noiseSlider.value}%`;
+      stepsValue.textContent = stepsSlider.value;
+      guidanceValue.textContent = `${Number(guidanceSlider.value).toFixed(1)}×`;
+      statStep.textContent = `${Math.round(currentProgress * 100)}%`;
+      statNoise.textContent = `${noiseSlider.value}%`;
+      statGuidance.textContent = `${Number(guidanceSlider.value).toFixed(1)}×`;
+    }
+
+    function animate() {
+      if (isPlaying) return;
+      isPlaying = true;
+      showTarget = false;
+      const totalSteps = Number(stepsSlider.value);
+      let frame = 0;
+
+      function tick() {
+        frame += 1;
+        const progress = clamp(frame / totalSteps, 0, 1);
+        draw(progress);
+        if (frame < totalSteps && isPlaying) {
+          requestAnimationFrame(tick);
+        } else {
+          isPlaying = false;
+        }
+      }
+      tick();
+    }
+
+    [noiseSlider, stepsSlider, guidanceSlider].forEach((el) => {
+      el.addEventListener('input', () => {
+        if (!isPlaying) draw(currentProgress);
+        else updateReadouts();
+      });
+    });
+
+    playBtn.addEventListener('click', () => {
+      currentProgress = 0;
+      animate();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      isPlaying = false;
+      showTarget = false;
+      currentProgress = 0;
+      baseNoiseSeed = Math.random() * 10000;
+      draw(0);
+    });
+
+    compareBtn.addEventListener('click', () => {
+      isPlaying = false;
+      showTarget = !showTarget;
+      draw(showTarget ? 1 : currentProgress);
+      compareBtn.textContent = showTarget ? 'Back to diffusion view' : 'Show prompt target';
+    });
+
+    draw(0);
+  </script>
+</body>
+</html>
